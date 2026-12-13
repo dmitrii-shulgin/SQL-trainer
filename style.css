@@ -436,11 +436,6 @@ tr:nth-child(even) td { background: rgba(255, 255, 255, 0.015); }
 .er-viewport.panning {
   cursor: grabbing;
 }
-.er-stage {
-  position: relative;
-  width: 1500px;
-  height: 950px;
-}
 .er-board {
   position: absolute;
   top: 0;
