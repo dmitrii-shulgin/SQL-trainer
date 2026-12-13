@@ -984,43 +984,14 @@ function drawErLines(relations) {
       dir2 = 1;
     }
 
-    const buildRoundedPath = (pts, radius = 14) => {
-      let d = `M ${pts[0].x} ${pts[0].y}`;
-      for (let i = 1; i < pts.length - 1; i++) {
-        const p0 = pts[i - 1];
-        const p1 = pts[i];
-        const p2 = pts[i + 1];
+    const dx = Math.abs(x2 - x1);
+    const tension = dir1 !== dir2
+      ? Math.max(55, dx * 0.5)
+      : Math.max(75, 45 + (idx % 4) * 18);
 
-        const d1x = p1.x - p0.x, d1y = p1.y - p0.y;
-        const d2x = p2.x - p1.x, d2y = p2.y - p1.y;
-        const len1 = Math.hypot(d1x, d1y);
-        const len2 = Math.hypot(d2x, d2y);
-
-        if (len1 === 0 || len2 === 0) continue;
-
-        const r = Math.min(radius, len1 / 2, len2 / 2);
-        const sx = p1.x - (d1x / len1) * r;
-        const sy = p1.y - (d1y / len1) * r;
-        const ex = p1.x + (d2x / len2) * r;
-        const ey = p1.y + (d2y / len2) * r;
-
-        d += ` L ${sx} ${sy} Q ${p1.x} ${p1.y} ${ex} ${ey}`;
-      }
-      const last = pts[pts.length - 1];
-      d += ` L ${last.x} ${last.y}`;
-      return d;
-    };
-
-    const turnX = dir1 !== dir2
-      ? (x1 + x2) / 2 + ((idx % 3) - 1) * 8
-      : (dir1 === 1 ? Math.max(x1, x2) + stub : Math.min(x1, x2) - stub);
-
-    const pathD = buildRoundedPath([
-      { x: x1, y: fY },
-      { x: turnX, y: fY },
-      { x: turnX, y: tY },
-      { x: x2, y: tY }
-    ], 14);
+    const cp1x = x1 + dir1 * tension;
+    const cp2x = x2 + dir2 * tension;
+    const pathD = `M ${x1} ${fY} C ${cp1x} ${fY}, ${cp2x} ${tY}, ${x2} ${tY}`;
 
     const strokeColor = isHighlighted ? '#d9be75' : '#8f72b5';
     const strokeWidth = isHighlighted ? '2.2' : '1.6';
