@@ -677,11 +677,16 @@ function applyErTransform() {
   if (!board) return;
 
   if ('zoom' in board.style) {
-    board.style.transform = `translate(${erPanX / erZoom}px, ${erPanY / erZoom}px)`;
+    board.style.transform = `translate3d(${erPanX / erZoom}px, ${erPanY / erZoom}px, 0)`;
     board.style.zoom = erZoom;
   } else {
-    board.style.transform = `translate(${erPanX}px, ${erPanY}px) scale(${erZoom})`;
+    board.style.transform = `translate3d(${erPanX}px, ${erPanY}px, 0) scale(${erZoom})`;
   }
+
+  // Форсируем четкую перерисовку шрифтов у неактивных карточек при смене зума
+  board.querySelectorAll('.er-box').forEach(box => {
+    box.style.transform = 'translateZ(0)';
+  });
 
   if (vp) {
     const gridStep = 20 * erZoom;
