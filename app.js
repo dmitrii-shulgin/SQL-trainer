@@ -640,17 +640,20 @@ function buildHtmlTable(cols, rows) {
   return h;
 }
 
-// --- INTERACTIVE ER DIAGRAM RENDERER (PAN, DRAG & ZOOM) ---
+// --- INTERACTIVE ER DIAGRAM RENDERER (INFINITE CANVAS: PAN, DRAG & ZOOM) ---
 let currentErRelations = [];
 let erInteractionsBound = false;
 let erZoom = 1;
+let erPanX = 0;
+let erPanY = 0;
+let erInitialCentered = false;
 
 const DEFAULT_ER_POSITIONS = {
-  'users':       { x: 36,  y: 32 },
-  'products':    { x: 36,  y: 250 },
-  'orders':      { x: 340, y: 110 },
-  'payments':    { x: 650, y: 32 },
-  'order_items': { x: 650, y: 250 }
+  'users':       { x: 40,  y: 40 },
+  'products':    { x: 40,  y: 260 },
+  'orders':      { x: 350, y: 120 },
+  'payments':    { x: 660, y: 40 },
+  'order_items': { x: 660, y: 260 }
 };
 
 function getSavedErPositions() {
@@ -667,41 +670,84 @@ function saveErPosition(name, x, y) {
   localStorage.setItem('be_er_positions_v1', JSON.stringify(saved));
 }
 
-function applyErZoom() {
+function applyErTransform() {
+  const vp = document.getElementById('erViewport');
   const board = document.getElementById('erBoard');
-  const stage = document.getElementById('erStage');
   const label = document.getElementById('erZoomLabel');
   if (!board) return;
 
-  board.style.transform = `scale(${erZoom})`;
-  if (stage) {
-    stage.style.width = Math.round(1500 * erZoom) + 'px';
-    stage.style.height = Math.round(950 * erZoom) + 'px';
+  board.style.transform = `translate(${erPanX}px, ${erPanY}px) scale(${erZoom})`;
+
+  if (vp) {
+    const gridStep = 20 * erZoom;
+    vp.style.backgroundSize = `${gridStep}px ${gridStep}px`;
+    vp.style.backgroundPosition = `${erPanX}px ${erPanY}px`;
   }
   if (label) label.textContent = Math.round(erZoom * 100) + '%';
+}
 
-  requestAnimationFrame(() => drawErLines(currentErRelations));
+function zoomErAtPoint(newZoom, pivotX, pivotY) {
+  const clamped = Math.max(0.35, Math.min(2.0, +newZoom.toFixed(3)));
+  if (clamped === erZoom) return;
+
+  const worldX = (pivotX - erPanX) / erZoom;
+  const worldY = (pivotY - erPanY) / erZoom;
+
+  erZoom = clamped;
+  erPanX = pivotX - worldX * erZoom;
+  erPanY = pivotY - worldY * erZoom;
+
+  applyErTransform();
 }
 
 function changeErZoom(delta) {
-  erZoom = Math.max(0.5, Math.min(1.6, +(erZoom + delta).toFixed(2)));
-  applyErZoom();
+  const vp = document.getElementById('erViewport');
+  const cx = vp ? vp.clientWidth / 2 : 400;
+  const cy = vp ? vp.clientHeight / 2 : 250;
+  zoomErAtPoint(erZoom + delta, cx, cy);
+}
+
+function centerErViewport() {
+  const vp = document.getElementById('erViewport');
+  const board = document.getElementById('erBoard');
+  if (!vp || !board) return;
+
+  const boxes = board.querySelectorAll('.er-box');
+  if (!boxes.length) {
+    erPanX = 0;
+    erPanY = 0;
+    applyErTransform();
+    return;
+  }
+
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  boxes.forEach(b => {
+    const x = parseFloat(b.style.left) || 0;
+    const y = parseFloat(b.style.top) || 0;
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x + b.offsetWidth);
+    maxY = Math.max(maxY, y + b.offsetHeight);
+  });
+
+  const contentCenterX = (minX + maxX) / 2;
+  const contentCenterY = (minY + maxY) / 2;
+
+  erPanX = Math.round(vp.clientWidth / 2 - contentCenterX * erZoom);
+  erPanY = Math.round(vp.clientHeight / 2 - contentCenterY * erZoom);
+  applyErTransform();
 }
 
 function resetErZoom() {
   erZoom = 1;
-  applyErZoom();
+  centerErViewport();
 }
 
 function resetErLayout() {
   localStorage.removeItem('be_er_positions_v1');
   erZoom = 1;
-  const vp = document.getElementById('erViewport');
-  if (vp) {
-    vp.scrollLeft = 0;
-    vp.scrollTop = 0;
-  }
   renderSchemaView();
+  centerErViewport();
 }
 
 function initErCanvasInteractions() {
@@ -713,15 +759,18 @@ function initErCanvasInteractions() {
 
   let mode = null;
   let startX = 0, startY = 0;
-  let origScrollLeft = 0, origScrollTop = 0;
+  let origPanX = 0, origPanY = 0;
   let dragBox = null, dragTableName = null;
   let origBoxLeft = 0, origBoxTop = 0;
   let hasMoved = false;
 
   vp.addEventListener('wheel', (e) => {
     e.preventDefault();
-    const step = e.deltaY < 0 ? 0.08 : -0.08;
-    changeErZoom(step);
+    const rect = vp.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left;
+    const mouseY = e.clientY - rect.top;
+    const factor = e.deltaY < 0 ? 1.1 : 0.9;
+    zoomErAtPoint(erZoom * factor, mouseX, mouseY);
   }, { passive: false });
 
   board.addEventListener('pointerdown', (e) => {
@@ -749,8 +798,8 @@ function initErCanvasInteractions() {
     mode = 'pan';
     startX = e.clientX;
     startY = e.clientY;
-    origScrollLeft = vp.scrollLeft;
-    origScrollTop = vp.scrollTop;
+    origPanX = erPanX;
+    origPanY = erPanY;
     hasMoved = false;
     vp.classList.add('panning');
   });
@@ -762,13 +811,12 @@ function initErCanvasInteractions() {
     if (Math.abs(dx) > 3 || Math.abs(dy) > 3) hasMoved = true;
 
     if (mode === 'pan') {
-      vp.scrollLeft = origScrollLeft - dx;
-      vp.scrollTop = origScrollTop - dy;
+      erPanX = origPanX + dx;
+      erPanY = origPanY + dy;
+      applyErTransform();
     } else if (mode === 'drag' && dragBox) {
-      const maxX = board.offsetWidth - dragBox.offsetWidth - 10;
-      const maxY = board.offsetHeight - dragBox.offsetHeight - 10;
-      const nx = Math.max(10, Math.min(maxX, origBoxLeft + dx / erZoom));
-      const ny = Math.max(10, Math.min(maxY, origBoxTop + dy / erZoom));
+      const nx = origBoxLeft + dx / erZoom;
+      const ny = origBoxTop + dy / erZoom;
       dragBox.style.left = nx + 'px';
       dragBox.style.top = ny + 'px';
       drawErLines(currentErRelations);
@@ -857,7 +905,19 @@ function renderSchemaView() {
   });
 
   board.innerHTML = `<svg id="erSvgOverlay"></svg>` + boxesHtml;
-  applyErZoom();
+  drawErLines(currentErRelations);
+
+  if (!erInitialCentered) {
+    const vp = document.getElementById('erViewport');
+    if (vp && vp.clientWidth > 0) {
+      centerErViewport();
+      erInitialCentered = true;
+    } else {
+      applyErTransform();
+    }
+  } else {
+    applyErTransform();
+  }
 }
 
 function toggleSelectErTable(name) {
@@ -869,9 +929,6 @@ function drawErLines(relations) {
   const board = document.getElementById('erBoard');
   const svg = document.getElementById('erSvgOverlay');
   if (!board || !svg) return;
-
-  svg.setAttribute('width', board.offsetWidth);
-  svg.setAttribute('height', board.offsetHeight);
 
   document.querySelectorAll('.er-field-row').forEach(el => el.classList.remove('hl-row'));
 
@@ -913,18 +970,10 @@ function drawErLines(relations) {
       x2 = tLeft;
       dir2 = -1;
     } else {
-      const goRight = (fRight + tRight) / 2 < board.offsetWidth / 2;
-      if (goRight) {
-        x1 = fRight;
-        dir1 = 1;
-        x2 = tRight;
-        dir2 = 1;
-      } else {
-        x1 = fLeft;
-        dir1 = -1;
-        x2 = tLeft;
-        dir2 = -1;
-      }
+      x1 = fRight;
+      dir1 = 1;
+      x2 = tRight;
+      dir2 = 1;
     }
 
     let pathD = '';
@@ -958,7 +1007,7 @@ function drawErLines(relations) {
 window.addEventListener('resize', () => {
   const schemaView = document.getElementById('view-schema');
   if (schemaView && schemaView.classList.contains('active')) {
-    renderSchemaView();
+    drawErLines(currentErRelations);
   }
 });
 
