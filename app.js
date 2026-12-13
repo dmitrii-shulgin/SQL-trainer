@@ -676,7 +676,12 @@ function applyErTransform() {
   const label = document.getElementById('erZoomLabel');
   if (!board) return;
 
-  board.style.transform = `translate(${erPanX}px, ${erPanY}px) scale(${erZoom})`;
+  if ('zoom' in board.style) {
+    board.style.transform = `translate(${erPanX / erZoom}px, ${erPanY / erZoom}px)`;
+    board.style.zoom = erZoom;
+  } else {
+    board.style.transform = `translate(${erPanX}px, ${erPanY}px) scale(${erZoom})`;
+  }
 
   if (vp) {
     const gridStep = 20 * erZoom;
