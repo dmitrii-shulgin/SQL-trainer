@@ -930,6 +930,14 @@ function drawErLines(relations) {
   const svg = document.getElementById('erSvgOverlay');
   if (!board || !svg) return;
 
+  svg.style.position = 'absolute';
+  svg.style.top = '0';
+  svg.style.left = '0';
+  svg.style.width = '1px';
+  svg.style.height = '1px';
+  svg.style.overflow = 'visible';
+  svg.style.pointerEvents = 'none';
+
   document.querySelectorAll('.er-field-row').forEach(el => el.classList.remove('hl-row'));
 
   let svgContent = '';
