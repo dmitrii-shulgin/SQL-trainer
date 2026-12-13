@@ -29,6 +29,30 @@
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(139, 146, 158, 0.28) transparent;
+}
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(139, 146, 158, 0.28);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(139, 146, 158, 0.48);
+}
+*::-webkit-scrollbar-button,
+*::-webkit-scrollbar-corner {
+  display: none;
+  width: 0;
+  height: 0;
+}
 body {
   font-family: var(--sans);
   background: var(--bg-main);
@@ -398,15 +422,16 @@ tr:nth-child(even) td { background: rgba(255, 255, 255, 0.015); }
   height: calc(100dvh - 155px);
   min-height: 460px;
   flex-shrink: 0;
-  overflow: auto;
+  overflow: hidden;
   background-color: var(--bg-input);
-  background-image: radial-gradient(rgba(139, 146, 158, 0.18) 1px, transparent 1px);
-  background-size: 18px 18px;
+  background-image: radial-gradient(rgba(139, 146, 158, 0.20) 1px, transparent 1px);
+  background-size: 20px 20px;
   border: 1px solid var(--border);
   border-radius: 10px;
   cursor: grab;
   user-select: none;
   -webkit-user-select: none;
+  touch-action: none;
 }
 .er-viewport.panning {
   cursor: grabbing;
@@ -417,10 +442,13 @@ tr:nth-child(even) td { background: rgba(255, 255, 255, 0.015); }
   height: 950px;
 }
 .er-board {
-  position: relative;
-  width: 1500px;
-  height: 950px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
   transform-origin: 0 0;
+  will-change: transform;
 }
 #erSvgOverlay {
   position: absolute;
